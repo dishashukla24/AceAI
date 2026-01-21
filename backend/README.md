@@ -84,7 +84,7 @@ backend/
 
 ```env
 # Database (if using MongoDB)
-MONGODB_URI=mongodb://localhost:27017/interview-ai
+MONGODB_URI=mongodb://localhost:27017/ace-ai
 
 # JWT (for authentication)
 JWT_SECRET=your_jwt_secret_key
