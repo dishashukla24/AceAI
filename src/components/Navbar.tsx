@@ -39,7 +39,7 @@ export function Navbar() {
               <Sparkles className="h-5 w-5 text-background" />
             </div>
             <span className="text-xl font-bold tracking-tight">
-              Interview<span className="text-primary">AI</span>
+              Ace<span className="text-primary">AI</span>
             </span>
           </Link>
 
