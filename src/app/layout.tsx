@@ -6,7 +6,7 @@ import Script from "next/script";
 import { Toaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
-  title: "InterviewAI - AI Mock Interview Platform",
+  title: "AceAI - AI Mock Interview Platform",
   description: "Ace your interviews with AI-powered mock interviews featuring real-time feedback and personalized coaching",
 };
 
