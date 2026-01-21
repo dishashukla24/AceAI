@@ -33,7 +33,7 @@ export default function RootLayout({
           data-include-search-params="true"
           data-only-in-iframe="true"
           data-debug="true"
-          data-custom-data='{"appName": "YourApp", "version": "1.0.0", "greeting": "hi"}'
+            data-custom-data='{"appName": "AceAI", "version": "1.0.0", "greeting": "hi"}'
         />
         {children}
         <Toaster position="top-right" richColors />
