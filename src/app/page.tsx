@@ -280,11 +280,11 @@ export default function HomePage() {
                 <Sparkles className="h-4 w-4 text-background" />
               </div>
               <span className="text-lg font-bold">
-                Interview<span className="text-primary">AI</span>
+                Ace<span className="text-primary">AI</span>
               </span>
             </div>
             <p className="text-sm text-muted-foreground">
-              © 2026 InterviewAI. Built for final year engineering project.
+              © 2026 AceAI. Built for final year engineering project.
             </p>
           </div>
         </div>
