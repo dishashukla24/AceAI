@@ -284,7 +284,7 @@ export default function HomePage() {
               </span>
             </div>
             <p className="text-sm text-muted-foreground">
-              © 2026 AceAI. Built for final year engineering project.
+              © 2026 InterviewAI. Built for final year engineering project.
             </p>
           </div>
         </div>
