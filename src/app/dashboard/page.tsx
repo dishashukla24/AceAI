@@ -59,21 +59,27 @@ export default function DashboardPage() {
   const [userStats, setUserStats] = useState(stats);
 
   useEffect(() => {
-    const stored = localStorage.getItem("user");
-    if (stored) {
-      const user = JSON.parse(stored);
-      setUserName(user.name || "User");
-    }
+    if (typeof window === "undefined") return;
 
-    const storedStats = localStorage.getItem("interviewStats");
-    if (storedStats) {
-      const parsedStats = JSON.parse(storedStats);
-      setUserStats([
-        { ...stats[0], value: parsedStats.completed || 0 },
-        { ...stats[1], value: parsedStats.hours || 0 },
-        { ...stats[2], value: parsedStats.avgScore || 0, suffix: "%" },
-        { ...stats[3], value: parsedStats.bestScore || 0, suffix: "%" },
-      ]);
+    try {
+      const stored = localStorage.getItem("user");
+      if (stored) {
+        const user = JSON.parse(stored);
+        setUserName(user.name || "User");
+      }
+
+      const storedStats = localStorage.getItem("interviewStats");
+      if (storedStats) {
+        const parsedStats = JSON.parse(storedStats);
+        setUserStats([
+          { ...stats[0], value: parsedStats.completed || 0 },
+          { ...stats[1], value: parsedStats.hours || 0 },
+          { ...stats[2], value: parsedStats.avgScore || 0, suffix: "%" },
+          { ...stats[3], value: parsedStats.bestScore || 0, suffix: "%" },
+        ]);
+      }
+    } catch {
+      // localStorage may be unavailable in private browsing
     }
   }, []);
 
