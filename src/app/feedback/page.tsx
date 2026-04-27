@@ -115,14 +115,22 @@ function FeedbackContent() {
   useEffect(() => {
     const delay = isNew ? 2200 : 500;
     const timer = setTimeout(() => {
-      const stored = localStorage.getItem("lastInterview");
+      let stored = null;
+
+if (typeof window !== "undefined" && window.localStorage) {
+  stored = window.localStorage.getItem("lastInterview");
+}
       const interviewData = stored ? JSON.parse(stored) : null;
       const built = buildFeedback(interviewData);
       setFeedback(built);
       setIsLoading(false);
 
       // Update session stats with real scores
-      const storedStats = localStorage.getItem("interviewStats");
+      let storedStats = null;
+
+if (typeof window !== "undefined" && window.localStorage) {
+  storedStats = window.localStorage.getItem("interviewStats");
+}
       const s = storedStats
         ? JSON.parse(storedStats)
         : { completed: 0, hours: 0, avgScore: 0, bestScore: 0 };
