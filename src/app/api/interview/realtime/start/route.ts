@@ -35,18 +35,47 @@ export async function POST(request: NextRequest) {
     }
 
     const sessionId = createSessionId();
-    const tavus = await createTavusConversation({
-      sessionId,
-      mode,
-      tone,
-      roleDomain: body.roleDomain,
-      profileSummary: body.profileSummary,
-      resumeSummary: body.resumeSummary,
-    });
+    let tavusConversationId = "mock";
+    let joinUrl = "";
+    let tavusStatus = "failed";
+    let provider: "tavus" | "mock" = "mock";
+    let warning: string | undefined;
+
+    try {
+      const tavus = await createTavusConversation({
+        sessionId,
+        mode,
+        tone,
+        roleDomain: body.roleDomain,
+        profileSummary: body.profileSummary,
+        resumeSummary: body.resumeSummary,
+      });
+      tavusConversationId = tavus.conversationId;
+      joinUrl = tavus.joinUrl;
+      tavusStatus = tavus.status;
+      provider = "tavus";
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      // HTTP 402 is commonly "Payment Required" (billing/plan). Fall back to mock mode.
+      if (message.includes("HTTP 402")) {
+        warning =
+          "Tavus is unavailable (HTTP 402). Continuing in mock interview mode (LLM-only).";
+        provider = "mock";
+        tavusStatus = "failed";
+      } else {
+        // Avoid failing the entire interview setup when Tavus is down or misconfigured.
+        // The UI can fall back to mock mode.
+        warning = `Tavus conversation creation failed (${message}). Continuing in mock interview mode (LLM-only).`;
+        provider = "mock";
+        tavusStatus = "failed";
+        tavusConversationId = "mock";
+        joinUrl = "";
+      }
+    }
 
     createRealtimeInterviewSession({
       sessionId,
-      tavusConversationId: tavus.conversationId,
+      tavusConversationId,
       mode,
       roleDomain: body.roleDomain,
       tone,
@@ -60,9 +89,11 @@ export async function POST(request: NextRequest) {
       sessionId,
       mode,
       tone,
-      tavusConversationId: tavus.conversationId,
-      joinUrl: tavus.joinUrl,
-      status: tavus.status,
+      tavusConversationId,
+      joinUrl,
+      status: tavusStatus,
+      provider,
+      warning,
     });
   } catch (error) {
     const message =

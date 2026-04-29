@@ -63,17 +63,25 @@ function getApiBaseUrl(): string {
 export async function createTavusConversation(
   input: TavusCreateConversationInput
 ): Promise<TavusCreateConversationResult> {
-  const apiKey = getRequiredEnv("TAVUS_API_KEY");
-  const personaId = getRequiredEnv("TAVUS_PERSONA_ID");
+  // Tavus expects API-key auth via `x-api-key` header.
+  // Also trim/sanitize to avoid issues from accidental quotes/spaces in env files.
+  const apiKey = getRequiredEnv("TAVUS_API_KEY").trim().replace(/^["']|["']$/g, "");
+  const personaId = getRequiredEnv("TAVUS_PERSONA_ID").trim().replace(/^["']|["']$/g, "");
   const endpoint = `${getApiBaseUrl()}/conversations`;
 
-  const callbackUrl = getOptionalEnv("TAVUS_WEBHOOK_URL", "");
+  // Debug log: prefix only (avoid leaking secrets)
+  console.log("API Key prefix:", process.env.TAVUS_API_KEY?.slice(0, 5));
+  console.log("Tavus create conversation endpoint:", endpoint);
+  console.log("Tavus personaId prefix:", personaId.slice(0, 5));
 
   // Tavus v2: keep request body strictly to supported fields.
   // Webhook is optional and should not block session creation.
   const body: Record<string, unknown> = {};
   body.persona_id = personaId;
+  const baseUrl = getOptionalEnv("BASE_URL", "");
+  const callbackUrl = baseUrl ? `${baseUrl}/api/tavus/webhook` : "";
   if (callbackUrl) body.callback_url = callbackUrl;
+  console.log("Request Body:", body);
 
   // Pass interview context through persona instructions on Tavus side.
   // If your Tavus persona supports dynamic instruction/context fields, add them here.
@@ -83,13 +91,21 @@ export async function createTavusConversation(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
       "x-api-key": apiKey,
+      Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify(body),
   });
 
-  const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  const responseText = await response.text().catch(() => "");
+  const payload = ((): Record<string, unknown> => {
+    if (!responseText) return {};
+    try {
+      return JSON.parse(responseText) as Record<string, unknown>;
+    } catch {
+      return { raw: responseText };
+    }
+  })();
   if (!response.ok) {
     console.error("Tavus create conversation failed", {
       status: response.status,
@@ -98,7 +114,12 @@ export async function createTavusConversation(
       requestBodyKeys: Object.keys(body),
       response: payload,
     });
-    const msg = typeof payload.error === "string" ? payload.error : "Failed to create Tavus conversation";
+    const msg =
+      typeof payload.error === "string"
+        ? payload.error
+        : typeof payload.message === "string"
+          ? payload.message
+          : "Failed to create Tavus conversation";
     throw new Error(`${msg} (HTTP ${response.status})`);
   }
 
@@ -129,20 +150,28 @@ export async function createTavusConversation(
 }
 
 export async function endTavusConversation(conversationId: string): Promise<void> {
-  const apiKey = getRequiredEnv("TAVUS_API_KEY");
+  const apiKey = getRequiredEnv("TAVUS_API_KEY").trim().replace(/^["']|["']$/g, "");
   const endpoint = `${getApiBaseUrl()}/conversations/${conversationId}/end`;
   const response = await fetch(endpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
       "x-api-key": apiKey,
+      Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({}),
   });
 
   if (!response.ok && response.status !== 404) {
-    const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    const responseText = await response.text().catch(() => "");
+    const payload = ((): Record<string, unknown> => {
+      if (!responseText) return {};
+      try {
+        return JSON.parse(responseText) as Record<string, unknown>;
+      } catch {
+        return { raw: responseText };
+      }
+    })();
     console.error("Tavus end conversation failed", {
       status: response.status,
       statusText: response.statusText,
@@ -160,12 +189,20 @@ export async function endTavusConversation(conversationId: string): Promise<void
 export async function getTavusConversationStatus(
   conversationId: string
 ): Promise<TavusConversationStatus> {
-  const apiKey = getRequiredEnv("TAVUS_API_KEY");
+  const apiKey = getRequiredEnv("TAVUS_API_KEY").trim().replace(/^["']|["']$/g, "");
   const endpoint = `${getApiBaseUrl()}/conversations/${conversationId}`;
   const response = await fetch(endpoint, {
-    headers: { Authorization: `Bearer ${apiKey}`, "x-api-key": apiKey },
+    headers: { "x-api-key": apiKey, Authorization: `Bearer ${apiKey}` },
   });
   if (!response.ok) return "failed";
-  const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  const responseText = await response.text().catch(() => "");
+  const payload = ((): Record<string, unknown> => {
+    if (!responseText) return {};
+    try {
+      return JSON.parse(responseText) as Record<string, unknown>;
+    } catch {
+      return { raw: responseText };
+    }
+  })();
   return (payload.status as TavusConversationStatus) || "active";
 }

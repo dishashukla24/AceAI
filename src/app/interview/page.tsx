@@ -1,14 +1,9 @@
 "use client";
 
-import { Navbar } from "@/components/Navbar";
 import { AvatarPanel } from "@/components/AvatarPanel";
-import {
-  InterviewTranscriptPanel,
-  type TranscriptEvent,
-} from "@/components/InterviewTranscriptPanel";
+import type { TranscriptEvent } from "@/components/InterviewTranscriptPanel";
 import { Button } from "@/components/ui/button";
-import { motion } from "framer-motion";
-import { Clock, PhoneOff, RotateCcw } from "lucide-react";
+import { PhoneOff } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -22,6 +17,8 @@ interface StartRealtimeResponse {
   tavusConversationId: string;
   joinUrl: string;
   status: string;
+  provider?: "tavus" | "mock";
+  warning?: string;
 }
 
 function InterviewContent() {
@@ -38,20 +35,9 @@ function InterviewContent() {
   const [joinUrl, setJoinUrl] = useState<string>("");
   const [sessionId, setSessionId] = useState<string>("");
   const [tavusConversationId, setTavusConversationId] = useState<string>("");
+  const [provider, setProvider] = useState<"tavus" | "mock">("tavus");
 
   const pollRef = useRef<NodeJS.Timeout | null>(null);
-
-  const interviewTypeLabels: Record<string, string> = {
-    hr: "HR Interview",
-    technical: "Technical Interview",
-    "data-analyst": "Data Analyst Interview",
-  };
-
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
-  };
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
@@ -112,16 +98,49 @@ function InterviewContent() {
       setSessionId(data.sessionId);
       setTavusConversationId(data.tavusConversationId);
       setJoinUrl(data.joinUrl);
+      setProvider(data.provider ?? (data.joinUrl ? "tavus" : "mock"));
       setStatus("live");
-      setEvents([
-        {
-          role: "system",
-          text: "Interview session connected. Conversation starts automatically with no microphone button.",
-          timestamp: Date.now(),
-        },
-      ]);
-      startPolling(data.sessionId);
-      toast.success("Connected to Tavus interview room.");
+
+      const now = Date.now();
+      if ((data.provider ?? "tavus") === "mock" || !data.joinUrl) {
+        if (data.warning) toast.message(data.warning);
+        setEvents([
+          {
+            role: "system",
+            text: "Tavus video is unavailable. Continuing in mock interview mode.",
+            timestamp: now,
+          },
+        ]);
+
+        const mockRes = await fetch("/api/interview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "start",
+            sessionId: data.sessionId,
+            interviewType,
+          }),
+        });
+        const mockData = (await mockRes.json()) as { question?: string; error?: string };
+        if (!mockRes.ok || !mockData.question) {
+          throw new Error(mockData.error || "Failed to start mock interview");
+        }
+        setEvents((prev) => [
+          ...prev,
+          { role: "interviewer", text: mockData.question, timestamp: Date.now() },
+        ]);
+        toast.success("Mock interview started.");
+      } else {
+        setEvents([
+          {
+            role: "system",
+            text: "Interview session connected. Conversation starts automatically with no microphone button.",
+            timestamp: now,
+          },
+        ]);
+        startPolling(data.sessionId);
+        toast.success("Connected to Tavus interview room.");
+      }
     } catch (error) {
       setStatus("error");
       const message = error instanceof Error ? error.message : "Connection failed";
@@ -143,6 +162,17 @@ function InterviewContent() {
 
     try {
       if (sessionId) {
+        if (provider === "mock") {
+          await fetch("/api/interview", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "end",
+              sessionId,
+              interviewType,
+            }),
+          });
+        }
         await fetch("/api/interview/realtime/end", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -160,6 +190,7 @@ function InterviewContent() {
           totalQuestions: events.filter((e) => e.role === "interviewer").length,
           tavusConversationId,
           timestamp: new Date().toISOString(),
+          provider,
         })
       );
       const storedStats = window.localStorage.getItem("interviewStats");
@@ -175,88 +206,31 @@ function InterviewContent() {
 
     toast.success("Interview completed.");
     setTimeout(() => router.push("/feedback?new=true"), 2000);
-  }, [isInterviewEnded, elapsedTime, events, interviewType, router, sessionId, stopPolling, tavusConversationId]);
+  }, [isInterviewEnded, elapsedTime, events, interviewType, provider, router, sessionId, stopPolling, tavusConversationId]);
 
   useEffect(() => {
     return () => stopPolling();
   }, [stopPolling]);
 
   return (
-    <div className="min-h-screen">
-      <Navbar />
+    <div className="min-h-screen bg-background">
+      <main className="h-screen w-full flex flex-col px-4 py-4 md:px-6 md:py-6">
+        <div className="flex-1 min-h-0">
+          <AvatarPanel status={status} joinUrl={joinUrl || undefined} />
+        </div>
 
-      <main className="pt-20 pb-8 px-4 h-screen flex flex-col">
-        <div className="mx-auto max-w-7xl w-full flex-1 flex flex-col">
-          {/* Header */}
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex items-center justify-between mb-4"
-          >
-            <div>
-              <h1 className="text-2xl font-bold">{interviewTypeLabels[interviewType]}</h1>
-              <p className="text-sm text-muted-foreground">
-                {status === "idle"
-                  ? "Ready to begin"
-                  : status === "live"
-                  ? "Live one-to-one AI interview in progress"
-                  : "Session state: " + status}
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-card border border-border/50">
-                <Clock className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-mono">{formatTime(elapsedTime)}</span>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Main grid */}
-          <div className="flex-1 grid lg:grid-cols-2 gap-6 min-h-0">
-            {/* Left: Avatar + webcam */}
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="h-full"
+        <div className="shrink-0 flex justify-center pt-4">
+          {status !== "idle" && status !== "ended" ? (
+            <Button
+              onClick={endInterview}
+              variant="outline"
+              className="h-12 px-6 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
+              disabled={isInterviewEnded}
             >
-              <AvatarPanel
-                status={status}
-                joinUrl={joinUrl}
-                modeLabel={interviewTypeLabels[interviewType]}
-              />
-            </motion.div>
-
-            {/* Right: Transcript + controls */}
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="flex flex-col h-full"
-            >
-              <InterviewTranscriptPanel events={events} isLive={status === "live"} />
-              <div className="mt-4 rounded-2xl border border-border/50 bg-card p-4">
-                <div className="flex items-center gap-3">
-                  {status === "idle" || status === "error" || status === "ended" ? (
-                    <Button onClick={startInterview} className="flex-1 h-12">
-                      <RotateCcw className="mr-2 h-4 w-4" />
-                      {status === "idle" ? "Start Realtime Interview" : "Reconnect Interview"}
-                    </Button>
-                  ) : null}
-                  {status !== "idle" && status !== "ended" ? (
-                    <Button
-                      onClick={endInterview}
-                      variant="outline"
-                      size="lg"
-                      className="h-12 px-5 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
-                      disabled={isInterviewEnded}
-                    >
-                      <PhoneOff className="mr-2 h-5 w-5" />
-                      End Interview
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            </motion.div>
-          </div>
+              <PhoneOff className="mr-2 h-5 w-5" />
+              End Interview
+            </Button>
+          ) : null}
         </div>
       </main>
     </div>

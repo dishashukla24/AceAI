@@ -21,7 +21,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Realtime session not found" }, { status: 404 });
     }
 
-    await endTavusConversation(session.tavusConversationId);
+    if (session.tavusConversationId !== "mock") {
+      await endTavusConversation(session.tavusConversationId);
+    }
     const ended = endRealtimeInterviewSession(body.sessionId);
 
     return NextResponse.json({
