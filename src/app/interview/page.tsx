@@ -1,6 +1,7 @@
 "use client";
 
 import { AvatarPanel } from "@/components/AvatarPanel";
+import { Navbar } from "@/components/Navbar";
 import type { TranscriptEvent } from "@/components/InterviewTranscriptPanel";
 import { Button } from "@/components/ui/button";
 import { PhoneOff } from "lucide-react";
@@ -214,23 +215,23 @@ function InterviewContent() {
 
   return (
     <div className="min-h-screen bg-background">
-      <main className="h-screen w-full flex flex-col px-4 py-4 md:px-6 md:py-6">
-        <div className="flex-1 min-h-0">
+      <Navbar />
+      <main className="w-full pt-[70px]">
+        <div className="relative h-[calc(100vh-70px)] min-h-[calc(100vh-70px)] w-full">
           <AvatarPanel status={status} joinUrl={joinUrl || undefined} />
-        </div>
-
-        <div className="shrink-0 flex justify-center pt-4">
-          {status !== "idle" && status !== "ended" ? (
-            <Button
-              onClick={endInterview}
-              variant="outline"
-              className="h-12 px-6 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
-              disabled={isInterviewEnded}
-            >
-              <PhoneOff className="mr-2 h-5 w-5" />
-              End Interview
-            </Button>
-          ) : null}
+          <div className="absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
+            {status !== "idle" && status !== "ended" ? (
+              <Button
+                onClick={endInterview}
+                variant="outline"
+                className="h-12 px-6 border-destructive bg-background/85 text-destructive backdrop-blur-sm hover:bg-destructive hover:text-destructive-foreground"
+                disabled={isInterviewEnded}
+              >
+                <PhoneOff className="mr-2 h-5 w-5" />
+                End Interview
+              </Button>
+            ) : null}
+          </div>
         </div>
       </main>
     </div>
